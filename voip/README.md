@@ -39,11 +39,11 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
 本端支持的编解码格式由全局能力集（`rtpx::media_capabilities::global()`）描述：
 - 首次创建 call 时自动注册默认能力集：PCMA/PCMU/telephone-event(101) + H264(96/420028、98/640028) + H265(100)；
 - 主叫 offer 的 rtpmap 从能力集生成，被叫应答只保留对端 offer 与能力集的交集（pt 沿用对端编号）；
-- 如需调整（例如 offer 不要 H265），在创建 endpoint 之前修改全局能力集即可：
-```C++
-auto& caps = rtpx::media_capabilities::global();
-caps.clear();   // 清空后按需重新注册，格式见 rtpx/README.md 媒体能力集章节
-```
+- 不要 H265：在创建任何 endpoint 之前调 `voip::call::set_h265_enabled(false)`，offer/answer 都只协商 H264
+  （默认能力集在首次创建 call 时才注册且会先清空，所以别在那之前直接改 `media_capabilities::global()`，会被覆盖）。
+- 视频码率上限（kbps）：SIP 用 `sip::endpoint::set_max_bitrate`（写进 `b=AS`/`b=CT`/fmtp `max-br`，默认 2048）；
+  H.323 用 `h323::endpoint::set_video_max_bitrate`（写进 TCS 与 OLC 视频能力的 maxBitRate，0=默认 1920）。
+  两者都要在呼叫建立前设置，只影响之后的呼叫。
 
 ## 辅流（BFCP）
 SIP 侧辅流通过 BFCP（RFC 4582，UDP/BFCP）实现，与 H.323 侧的 H.239 接口一致：

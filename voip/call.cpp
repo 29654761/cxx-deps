@@ -5,6 +5,13 @@
 namespace voip
 {
 	static std::once_flag s_capabilities_once;
+	// 全局能力集是否注册 H.265，见 call::set_h265_enabled
+	static bool s_h265_enabled = true;
+
+	void call::set_h265_enabled(bool enabled)
+	{
+		s_h265_enabled = enabled;
+	}
 
 	void call::register_default_capabilities()
 	{
@@ -54,6 +61,7 @@ namespace voip
 				fmt.rtcp_fb = rtcp_fb;
 				caps.add_format(media_type_video, fmt);
 			}
+			if (s_h265_enabled)
 			{
 				rtpx::sdp_format fmt(100, codec_type_h265, 90000);
 				fmt.fmtp.set_profile_id(1);

@@ -187,7 +187,19 @@ namespace rtpx
 				}
 				else if (itr->start_code == PS_STREAM_ID_MAP)
 				{
-					psm.deserialize((const uint8_t*)itr->block.data(), itr->block.size());
+					if (psm.deserialize((const uint8_t*)itr->block.data(), itr->block.size()))
+					{
+						// 视频流 id 为 0xE0~0xEF，按其 stream_type 认编码（国标设备可能推 H265）
+						for (const auto& es : psm.stream_map)
+						{
+							if ((es.elementary_stream_id & 0xF0) != PS_STREAM_ID_VIDEO_START)
+								continue;
+							if (es.stream_type == 0x24)
+								video_codec_ = codec_type_h265;
+							else if (es.stream_type == 0x1B)
+								video_codec_ = codec_type_h264;
+						}
+					}
 				}
 				else if (itr->start_code == PS_STREAM_ID_VIDEO_START)
 				{
@@ -224,7 +236,7 @@ namespace rtpx
 				}
 				av_frame_t frame;
 				memset(&frame, 0, sizeof(frame));
-				frame.ct = codec_type_h264;
+				frame.ct = video_codec_;
 				frame.mt = media_type_video;
 				frame.pts = pes_v[0].pts;
 				if (pes_v[0].pts_dts_flags == 3) {

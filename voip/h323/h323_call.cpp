@@ -123,6 +123,8 @@ namespace voip
 			chann.mbps = 540;
 			chann.mfs = 34;
 			chann.max_nal_size = 1400;
+			if (video_max_bitrate_ > 0)
+				chann.max_bitrate = video_max_bitrate_ * 10;	// kbps -> 100bit/s
 			chann.mid = "video";
 			local_channels_.push_back(chann);
 		}
@@ -141,6 +143,8 @@ namespace voip
 				chann.mbps = 540;
 				chann.mfs = 34;
 				chann.max_nal_size = 1400;
+				if (video_max_bitrate_ > 0)
+					chann.max_bitrate = video_max_bitrate_ * 10;	// kbps -> 100bit/s
 				chann.mid = "extend_video";
 				local_channels_.push_back(chann);
 			}

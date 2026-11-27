@@ -53,6 +53,10 @@ namespace voip
 			// h239 控制通道（与 sip 侧 BFCP 的 set_content_support 对应）。须在创建呼叫之前设置
 			void set_content_support(bool support) { content_support_ = support; }
 			bool content_support()const { return content_support_; }
+			// 视频码率上限（kbps），写进 TCS 与 OLC 视频能力的 maxBitRate，终端开视频通道时不应超过它。
+			// 0 = 用库默认（1920kbps）。须在创建呼叫之前设置
+			void set_video_max_bitrate(int kbps) { video_max_bitrate_ = kbps; }
+			int video_max_bitrate()const { return video_max_bitrate_; }
 
 			void set_logger(spdlogger_ptr log) { log_ = log; }
 			void set_incoming_media(bool audio, bool video) { incoming_audio_ = audio; incoming_video_ = video; }
@@ -121,6 +125,7 @@ namespace voip
 			int max_bitrate_ = 7865;
 			bool use_rtp_address_ = false;
 			bool content_support_ = false;
+			int video_max_bitrate_ = 0;		// 视频码率上限 kbps，0=库默认
 
 			sys::echo<std::string, voip::call_ptr> echo_gks_call_;
 		};
