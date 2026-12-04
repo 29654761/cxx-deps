@@ -98,6 +98,7 @@ namespace voip
 
 		void h323_call::add_audio_channel_g711()
 		{
+			// 顺序即优先级：A-law 在前（与旧版本行为一致），只认 U-law 的终端（不少国内厂家默认配置）再用 U-law
 			media_channel_t chann;
 			chann.payload_type = 8;
 			chann.session_id = 1;
@@ -107,6 +108,18 @@ namespace voip
 			chann.frequency = 8000;
 			chann.mid = "audio";
 			local_channels_.push_back(chann);
+
+			chann.payload_type = 0;		// G.711U 的静态 PT 就是 0
+			chann.codec_type = codec_type_pcmu;
+			local_channels_.push_back(chann);
+		}
+
+		void h323_call::notify_hangup(call::reason_code_t reason)
+		{
+			bool expected = false;
+			if (!hangup_notified_.compare_exchange_strong(expected, true))
+				return;
+			invoke_hangup(reason);
 		}
 
 		void h323_call::add_video_channel_h264()
@@ -266,13 +279,18 @@ namespace voip
 				rtp_->stop();
 				std::error_code ec;
 				timer_.cancel(ec);
+				// 对端已发 ReleaseComplete 时呼叫在对端已不存在，不再回发关通道 / EndSession / ReleaseComplete，也省掉为它们的等待
+				bool remote_released = remote_released_;
 				if (h245_ready())
 				{
-					this->close_local_channels();
-					this->close_remote_channels();
-					std::this_thread::sleep_for(std::chrono::milliseconds(500));
-					this->send_end_session_command();
-					std::this_thread::sleep_for(std::chrono::milliseconds(500));
+					if (!remote_released)
+					{
+						this->close_local_channels();
+						this->close_remote_channels();
+						std::this_thread::sleep_for(std::chrono::milliseconds(500));
+						this->send_end_session_command();
+						std::this_thread::sleep_for(std::chrono::milliseconds(500));
+					}
 					if (gkclient_)
 					{
 						gkclient_->send_disengage_request(H225_DisengageReason::e_undefinedReason, call_id_, conf_id_, call_ref_);
@@ -284,8 +302,11 @@ namespace voip
 
 				if (h225_skt_)
 				{
-					this->send_release_complete(H225_ReleaseCompleteReason::Choices::e_undefinedReason, false);
-					std::this_thread::sleep_for(std::chrono::milliseconds(500));
+					if (!remote_released)
+					{
+						this->send_release_complete(H225_ReleaseCompleteReason::Choices::e_undefinedReason, false);
+						std::this_thread::sleep_for(std::chrono::milliseconds(500));
+					}
 					h225_skt_->close(ec);
 				}
 			}
@@ -769,6 +790,24 @@ namespace voip
 		void h323_call::start_open_local_chnnnels()
 		{
 			bool has_audio = false, has_video = false;
+			// 音频编码按本端能力顺序挑第一个对端也支持的（A-law 优先）：对端能力表常把 U-law 排在前面，
+			// 按对端顺序会把原来走 A-law 的终端全改成 U-law
+			codec_type_t audio_codec = codec_type_unknown;
+			for (auto& local : local_channels_)
+			{
+				if (local.media_type != media_type_audio || audio_codec != codec_type_unknown)
+					continue;
+				for (auto& remote : remote_channels_)
+				{
+					media_channel_t cmp;
+					if (remote.media_type == media_type_audio && remote.codec_type == local.codec_type
+						&& find_compatible_channel(remote, cmp))
+					{
+						audio_codec = local.codec_type;
+						break;
+					}
+				}
+			}
 			//opened_
 			{
 				std::lock_guard<std::recursive_mutex> lk(opened_local_channels_mutex_);
@@ -779,7 +818,7 @@ namespace voip
 				media_channel_t local_chann;
 				if (find_compatible_channel(*itr, local_chann))
 				{
-					if (itr->media_type == media_type_audio&&!has_audio)
+					if (itr->media_type == media_type_audio&&!has_audio&&itr->codec_type==audio_codec)
 					{
 						has_audio = true;
 						auto codec = h323_util::convert_audio_codec_type_back(itr->codec_type);
@@ -2277,6 +2316,9 @@ namespace voip
 
 			
 			int security_media_capability = 1;
+			// 多个音频编码（G.711A/U）是「二选一」，放进同一个 AlternativeCapabilitySet；
+			// 各放一组会被对端理解成可以同时开两路音频
+			H245_AlternativeCapabilitySet* audio_acs = nullptr;
 			for (auto itr = local_channels_.begin(); itr != local_channels_.end(); itr++)
 			{
 				H245_CapabilityTableEntry* entry_sec = new H245_CapabilityTableEntry();
@@ -2303,11 +2345,21 @@ namespace voip
 
 				entries.Append(entry_sec);
 
+				if (itr->media_type == media_type_audio && audio_acs)
+				{
+					PINDEX n = audio_acs->GetSize();
+					audio_acs->SetSize(n + 2);
+					(*audio_acs)[n] = itr->channel_number;
+					(*audio_acs)[n + 1] = entry_sec->m_capabilityTableEntryNumber;
+					continue;
+				}
 				H245_AlternativeCapabilitySet* acs = new H245_AlternativeCapabilitySet();
 				acs->SetSize(2);
 				(*acs)[0] = itr->channel_number;
 				(*acs)[1] = entry_sec->m_capabilityTableEntryNumber;
 				desc->m_simultaneousCapabilities.Append(acs);
+				if (itr->media_type == media_type_audio)
+					audio_acs = acs;
 
 			}
 			
@@ -2495,6 +2547,13 @@ namespace voip
 				{
 					std::string url = url_.to_string();
 					log_->info("H.323: release complete received, url={}, {}", url, rsp.text)->flush();
+				}
+				// 对端已释放呼叫：立刻通知上层挂断（须在 set_final_response 之后，上层据最终结果判断拒接/忙）。
+				// 以前这里什么都不做，要等对端关 TCP 才发现，期间还在向对端单向发流
+				if (active_)
+				{
+					remote_released_ = true;
+					notify_hangup(call::reason_code_t::hangup);
 				}
 			}
 			
@@ -2954,10 +3013,7 @@ namespace voip
 				// 穿越呼叫已在 Setup 里通告了我方 H.245 地址，等终端连进来
 				if (h460_traversal_ && h245_listen_.is_open())
 					return;
-				if (on_hangup)
-				{
-					on_hangup(self, call::reason_code_t::h225_connect_failed);
-				}
+				notify_hangup(call::reason_code_t::h225_connect_failed);
 				return;
 			}
 
@@ -2990,10 +3046,7 @@ namespace voip
 			h245_port_ = port;
 			if (!this->start_h245_connect(saddr, port))
 			{
-				if (on_hangup)
-				{
-					on_hangup(self, call::reason_code_t::h225_connect_failed);
-				}
+				notify_hangup(call::reason_code_t::h225_connect_failed);
 			}
 		}
 
@@ -3072,6 +3125,10 @@ namespace voip
 						if (cap.GetTag() == H245_AudioCapability::e_g711Alaw64k)
 						{
 							remote_chann.codec_type = codec_type_pcma;
+						}
+						else if (cap.GetTag() == H245_AudioCapability::e_g711Ulaw64k)
+						{
+							remote_chann.codec_type = codec_type_pcmu;
 						}
 					}
 					else if (entry.m_capability.GetTag() == H245_Capability::e_receiveAndTransmitVideoCapability
@@ -3438,13 +3495,14 @@ namespace voip
 			//if (defpt >= 0) {
 			//	open_chann.payload_type = defpt;
 			//}
-			if (open_chann.payload_type == 0) {
-				if (open_chann.media_type == media_type_audio) {
-					open_chann.payload_type = h323_util::get_default_payloadtype(open_chann.codec_type);
-				}
+			// 音频没带动态 PT 时用静态 PT（G.711A=8、G.711U=0，不认识的编码为 -1）。
+			// G.711U 的合法 PT 就是 0，所以音频以 <0 判无效；视频只用动态 PT，0 仍表示没给
+			if (open_chann.payload_type == 0 && open_chann.media_type == media_type_audio) {
+				open_chann.payload_type = h323_util::get_default_payloadtype(open_chann.codec_type);
 			}
+			bool invalid_pt = open_chann.media_type == media_type_audio ? open_chann.payload_type < 0 : open_chann.payload_type == 0;
 
-			if (open_chann.channel_number<0||media_ctrl_address.IsAny() || open_chann.payload_type == 0 || open_chann.session_id == -1)
+			if (open_chann.channel_number<0||media_ctrl_address.IsAny() || invalid_pt || open_chann.session_id == -1)
 			{
 				if (log_)
 				{
@@ -3778,6 +3836,16 @@ namespace voip
 
 		void h323_call::on_end_session_command(const H245_EndSessionCommand& body)
 		{
+			// 对端结束 H.245 会话 = 要挂断。通常紧跟着就是 ReleaseComplete（带释放原因），先不挂，
+			// 由 handle_timer 计时，2 秒内没等到 ReleaseComplete 再按挂断处理
+			if (!active_ || remote_end_session_ticks_ >= 0)
+				return;
+			remote_end_session_ticks_ = 0;
+			if (log_)
+			{
+				std::string url = url_.to_string();
+				log_->info("H.323: end session command received, url={}", url)->flush();
+			}
 		}
 
 		void h323_call::on_miscellaneous_indication(const H245_MiscellaneousIndication& body)
@@ -4150,11 +4218,7 @@ namespace voip
 		{
 			if (ec)
 			{
-				if (on_hangup)
-				{
-					auto self = shared_from_this();
-					on_hangup(self, call::reason_code_t::net_error);
-				}
+				notify_hangup(call::reason_code_t::net_error);
 				stop(call::reason_code_t::net_error);
 				return;
 			}
@@ -4204,11 +4268,7 @@ namespace voip
 		{
 			if (ec)
 			{
-				if (on_hangup)
-				{
-					auto self = shared_from_this();
-					on_hangup(self, call::reason_code_t::hangup);
-				}
+				notify_hangup(call::reason_code_t::hangup);
 				return;
 			}
 			if (!h245_buffer_.write(h245_recv_buffer_.data(), bytes))
@@ -4218,11 +4278,7 @@ namespace voip
 					std::string url = url_.to_string();
 					log_->error("H.323: h245 buffer is full, url={}", url)->flush();
 				}
-				if (on_hangup)
-				{
-					auto self = shared_from_this();
-					on_hangup(self, call::reason_code_t::hangup);
-				}
+				notify_hangup(call::reason_code_t::hangup);
 				return;
 			}
 
@@ -4322,6 +4378,12 @@ namespace voip
 		{
 			if (ec||!active_)
 				return;
+
+			// 对端发了 EndSessionCommand 却迟迟不发 ReleaseComplete：按对端挂断处理
+			if (remote_end_session_ticks_ >= 0 && ++remote_end_session_ticks_ >= 2)
+			{
+				notify_hangup(call::reason_code_t::hangup);
+			}
 
 			heartbeat_++;
 			if (heartbeat_ >= 15) {

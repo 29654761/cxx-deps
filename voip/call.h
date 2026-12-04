@@ -8,6 +8,8 @@
 
 // 有 call::final_response_t / get_final_response()（对端给出的呼叫最终结果）。上层可据此条件编译，兼容没有该接口的旧版本
 #define VOIP_CALL_HAS_FINAL_RESPONSE 1
+// 有 call::audio_send_codec()（当前发给对端的音频编码，G.711A/U）。上层据此选编码器，可条件编译兼容旧版本
+#define VOIP_CALL_HAS_AUDIO_SEND_CODEC 1
 
 namespace voip
 {
@@ -156,6 +158,9 @@ namespace voip
 
 		bool send_video_frame(const uint8_t* frame, uint32_t size, uint32_t duration,bool is_extend);
 		bool send_audio_frame(const uint8_t* frame, uint32_t size, uint32_t duration);
+		// 当前发给对端的音频编码（send_audio_frame 实际使用的那个，如 codec_type_pcma / codec_type_pcmu）。
+		// 音频通道还没协商好时返回 codec_type_unknown。上层按它选 G.711 编码器，payload 须与之一致
+		codec_type_t audio_send_codec();
 
 		// 向对端发送按键（DTMF），立即返回，按键在后台按顺序逐个发出。
 		// digits：只接受 0-9 * # A-D（小写 a-d 转大写），逗号 ',' 表示停顿 500ms（等对端语音提示），其它字符忽略。
