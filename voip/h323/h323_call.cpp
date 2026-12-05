@@ -123,6 +123,8 @@ namespace voip
 			chann.mbps = 540;
 			chann.mfs = 34;
 			chann.max_nal_size = 1400;
+			if (video_max_bitrate_ > 0)
+				chann.max_bitrate = video_max_bitrate_ * 10;	// kbps -> 100bit/s
 			chann.mid = "video";
 			local_channels_.push_back(chann);
 		}
@@ -136,11 +138,15 @@ namespace voip
 				chann.media_type = media_type_video;
 				chann.codec_type = codec_type_h264;
 				chann.type = media_channel_type_t::extend;
-				chann.profile = 0x40;
+				// 辅流 profile 位掩码（H.241：0x40 Baseline、0x20 Main、0x08 High）。辅流是原样转发共享源的码流，
+				// 源可能是任一 profile，所以三种都声明；不少终端辅流只收 High（如海康法庭终端），只报 Baseline 会协商不上
+				chann.profile = 0x40 | 0x20 | 0x08;
 				chann.level = 0x005c;
 				chann.mbps = 540;
 				chann.mfs = 34;
 				chann.max_nal_size = 1400;
+				if (video_max_bitrate_ > 0)
+					chann.max_bitrate = video_max_bitrate_ * 10;	// kbps -> 100bit/s
 				chann.mid = "extend_video";
 				local_channels_.push_back(chann);
 			}
@@ -739,7 +745,11 @@ namespace voip
 				{
 					if (chann.media_type == media_type_video)
 					{
-						if (itr->profile == chann.profile)
+						// 主画面沿用 profile 精确相等；辅流按位掩码有交集即可（本端辅流声明了多个 profile）
+						bool profile_ok = chann.type == media_channel_type_t::extend
+							? (itr->profile & chann.profile) != 0
+							: itr->profile == chann.profile;
+						if (profile_ok)
 						{
 							cmp = *itr;
 							return true;
@@ -4059,7 +4069,8 @@ namespace voip
 							opened_local_channels_.push_back(local);
 						}
 						H245_ArrayOf_GenericParameter collapsing;
-						h323_util::fill_video_collapsing(collapsing, remote.profile, remote.level, remote.mbps, remote.mfs, remote.max_nal_size);
+						// 打开辅流通道时 profile 取双方交集（对端可能同时声明多个 profile）
+						h323_util::fill_video_collapsing(collapsing, remote.profile & local.profile, remote.level, remote.mbps, remote.mfs, remote.max_nal_size);
 
 						this->send_open_video_logical_channel(local.channel_number, codec, local.session_id, local.max_bitrate, local.payload_type,
 							PIPSocket::Address(nat_address_.c_str()), ms->local_rtcp_port(), collapsing);

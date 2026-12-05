@@ -1,5 +1,13 @@
 #include "rtc_publisher.h"
 #include <string.h>
+#include <cmath>
+
+// rtc_set_audio_level 是 librtc 0.5.2 接口；旧 SDK（如 Windows 本地 E:/cxx-build/srtc）头文件无此声明、
+// 库无此导出，直接调用编译/链接都过不了。SDK 升到 0.5.2+ 后定义 RTC_HAS_SET_AUDIO_LEVEL=1 即启用，
+// 默认关闭（做法同 rtc_client.cpp 的 RTC_HAS_SET_DEVICE_TYPE）
+#ifndef RTC_HAS_SET_AUDIO_LEVEL
+#define RTC_HAS_SET_AUDIO_LEVEL 0
+#endif
 
 rtc_publisher::rtc_publisher()
 {
@@ -173,4 +181,43 @@ bool rtc_publisher::write_sample_ts(uint8_t* data, int length, int64_t capture_t
 	if (r != RTC_OK)
 		return false;
 	return true;
+}
+
+bool rtc_publisher::set_audio_level(int level, bool voice)
+{
+#if RTC_HAS_SET_AUDIO_LEVEL
+	std::lock_guard<std::mutex> lock(mutex_);
+	if (!handle_)
+		return false;
+
+	return rtc_set_audio_level(handle_, level, voice ? 1 : 0) == RTC_OK;
+#else
+	(void)level;
+	(void)voice;
+	return false;
+#endif
+}
+
+int rtc_publisher::pcm_audio_level(const int16_t* pcm, int samples)
+{
+	if (!pcm || samples <= 0)
+		return 127;
+
+	double sum = 0;
+	for (int i = 0; i < samples; i++)
+	{
+		double v = pcm[i];
+		sum += v * v;
+	}
+	double rms = std::sqrt(sum / samples);
+	if (rms < 1.0)
+		return 127;
+
+	// dBov = 20·log10(rms/32768) ≤ 0，audio-level 取其相反数并截断到 0~127
+	double level = -20.0 * std::log10(rms / 32768.0);
+	if (level < 0)
+		level = 0;
+	if (level > 127)
+		level = 127;
+	return (int)std::lround(level);
 }

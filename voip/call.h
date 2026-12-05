@@ -189,6 +189,10 @@ namespace voip
 
 		// RFC 4733 事件码转按键字符：0-9 -> '0'-'9'，10 -> '*'，11 -> '#'，12-15 -> 'A'-'D'；其他（如 16=Flash）返回 0
 		static char dtmf_event_to_digit(uint8_t event);
+
+		// SIP 视频是否声明 H.265（默认 true）。false 时全局能力集不含 H.265，offer/answer 都只协商 H.264。
+		// 能力集在进程内首次创建 call 时注册，须在创建任何 endpoint / call 之前调用，之后再改不生效
+		static void set_h265_enabled(bool enabled);
 	protected:
 		void set_on_destroy(on_destroy_t handler) { on_destroy = handler; }
 		void set_on_incoming_call(on_incoming_call_t handler) { on_incoming_call = handler; }

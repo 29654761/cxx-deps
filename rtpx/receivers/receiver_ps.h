@@ -25,6 +25,8 @@ namespace rtpx
 		void check_for_drop();
 		void combin_frame(const std::vector<packet_ptr>& pkts);
 
+		// 视频编码，取自 PSM 里视频流的 stream_type（0x1B=H264、0x24=H265）；没收到 PSM 前按 H264
+		codec_type_t video_codec_ = codec_type_h264;
 
 	};
 

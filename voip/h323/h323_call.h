@@ -41,7 +41,7 @@ namespace voip
 				int payload_type = 0;
 				media_channel_type_t type = notmal;
 				
-				int max_bitrate = 19200;
+				int max_bitrate = 19200;	// H.245 maxBitRate，单位 100bit/s（19200 = 1920kbps）
 				std::string mid;
 				media_type_t media_type = media_type_t::media_type_unknown;
 				codec_type_t codec_type = codec_type_t::codec_type_unknown;
@@ -74,6 +74,8 @@ namespace voip
 			// h239 控制通道（与 sip 侧 BFCP 的 set_content_support 对应）。须在 start() 之前设置
 			void set_content_support(bool support) { content_support_ = support; }
 			bool content_support()const { return content_support_; }
+			// 视频码率上限（kbps，0=默认 1920），作用于主视频与辅流通道的 maxBitRate。须在 start() 之前设置
+			void set_video_max_bitrate(int kbps) { video_max_bitrate_ = kbps; }
 
 			virtual std::string id()const;
 			virtual bool start(bool audio, bool video, bool use_rtp_address);
@@ -324,6 +326,7 @@ namespace voip
 			unsigned h239_token_channel_ = 0;
 			unsigned h239_terminal_label_ = 0;
 			bool content_support_ = false;              // 辅流（H.239）支持开关
+			int video_max_bitrate_ = 0;                 // 视频码率上限 kbps，0=用 media_channel_t 默认值
 			unsigned mcu_number_ = 0;
 			unsigned terminal_number_ = 0;
 			bool h239_token_owned_ = false;
