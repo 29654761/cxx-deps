@@ -222,6 +222,26 @@ namespace voip
 	}
 
 
+	codec_type_t call::audio_send_codec()
+	{
+		for (auto& ms : rtp_->media_streams())
+		{
+			if (ms->media_type() != media_type_audio)
+				continue;
+			uint8_t pt = 0;
+			if (!pick_send_pt(ms, pt))
+				return codec_type_unknown;
+			for (auto& fmt : ms->local_formats())
+			{
+				if (fmt.pt == pt)
+					return fmt.codec;
+			}
+			return codec_type_unknown;
+		}
+		return codec_type_unknown;
+	}
+
+
 	void call::on_rtpx_frame(const std::string& mid, const std::string& sid, const std::string& tid, const rtpx::sdp_format& fmt, const av_frame_t& frame)
 	{
 		this->update();

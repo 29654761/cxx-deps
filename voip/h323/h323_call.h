@@ -123,7 +123,10 @@ namespace voip
 
 			void set_media_crypto_suites();
 
+			// 本端音频能力：G.711A 与 G.711U，A-law 在前、协商时优先
 			void add_audio_channel_g711();
+			// 回调一次 on_hangup：同一通呼叫可能从多条路径得知结束（ReleaseComplete、EndSession、TCP 断开），只通知上层一次
+			void notify_hangup(call::reason_code_t reason);
 			void add_video_channel_h264();
 			void add_extend_video_channel_h264();
 
@@ -345,6 +348,12 @@ namespace voip
 			bool tcs_ready_ = false;   //terminal_capability 是否完成, tcs交互只需要收到对方的能力集就可以进行推流了，不需要等双方完成
 			bool msd_sent_ = false;   //对方已经回复了master_slave_determination_ack, 表示我已经发送成功
 			bool msd_recv_ = true;   //我已经收到了对方的master_slave_determination，并且已经回复了ack
+
+			std::atomic<bool> hangup_notified_{ false };	// 已回调过 on_hangup（notify_hangup 去重用）
+			std::atomic<bool> remote_released_{ false };	// 对端已发 ReleaseComplete：呼叫在对端已释放，stop 时不再回发 H.245/H.225 结束消息
+			// 对端发了 EndSessionCommand 后经过的定时器节拍（秒）；-1 表示没收到。
+			// 收到后不立刻挂断，先等对端随后的 ReleaseComplete（它带释放原因，上层据此判断拒接/忙），等不到再按挂断处理
+			int remote_end_session_ticks_ = -1;
 		};
 
 		
