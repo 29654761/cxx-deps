@@ -95,9 +95,11 @@ namespace voip
 			std::string text;
 		};
 
+		// stun：rtpx 会话是否启用 STUN（定时向对端发 Binding Request 探测/保活）。
+		// 传统 SIP/H.323 终端不识别这些 ICE 风格的包，可在创建呼叫前由 endpoint 关闭。缺省 true 保持旧行为
 		call(const std::string& local_alias,const std::string& remote_alias, direction_t direction,
 			const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports,
-			asio::io_context& ioc, spdlogger_ptr log);
+			asio::io_context& ioc, spdlogger_ptr log, bool stun = true);
 		virtual ~call();
 		void set_logger(spdlogger_ptr log) { log_ = log; }
 		void set_url(const voip_uri& url) { url_ = url; }

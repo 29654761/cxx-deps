@@ -8,8 +8,8 @@ namespace voip
 	namespace sip
 	{
 		sip_call::sip_call(endpoint_ptr ep, sip_connection_ptr con, const std::string& local_alias, const std::string& remote_alias, direction_t direction,
-			const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports)
-			:call(local_alias,remote_alias,direction,nat_address,port,rtp_ports,ep->io_context(),ep->logger())
+			const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports, bool stun)
+			:call(local_alias,remote_alias,direction,nat_address,port,rtp_ports,ep->io_context(),ep->logger(),stun)
 			,cseq_base_(1)
 			,ep_(ep)
 			,timer_(ep_->io_context())

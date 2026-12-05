@@ -19,8 +19,8 @@ namespace voip
 
 		h323_call::h323_call(endpoint_ptr ep, tcp_socket_ptr h225_skt, const std::string& local_alias,const std::string& remote_alias, direction_t direction,
 			const std::string& nat_address, int port,
-			rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports)
-			:call(local_alias,remote_alias, direction, nat_address, port, rtp_ports, ep->io_context(), ep->logger())
+			rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports, bool stun)
+			:call(local_alias,remote_alias, direction, nat_address, port, rtp_ports, ep->io_context(), ep->logger(), stun)
 			, ep_(ep)
 			,h225_skt_(h225_skt)
 			,h245_listen_(ep->io_context())
@@ -48,8 +48,8 @@ namespace voip
 
 		h323_call::h323_call(endpoint_ptr ep,const asio::ip::tcp::endpoint& h225_addr, const std::string& local_alias, const std::string& remote_alias, direction_t direction,
 			const std::string& nat_address, int port,
-			rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports)
-			:call(local_alias,remote_alias, direction, nat_address, port, rtp_ports, ep->io_context(), ep->logger())
+			rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports, bool stun)
+			:call(local_alias,remote_alias, direction, nat_address, port, rtp_ports, ep->io_context(), ep->logger(), stun)
 			, ep_(ep)
 			, h225_addr_(h225_addr)
 			, h245_listen_(ep->io_context())

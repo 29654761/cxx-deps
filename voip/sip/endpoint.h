@@ -68,6 +68,11 @@ namespace voip
 			void set_content_support(bool support) { content_support_ = support; }
 			bool content_support()const { return content_support_; }
 
+			// rtpx STUN 开关：透传给通话的 rtpx::rtp_session（定时向对端发 STUN Binding Request）。
+			// 传统 SIP 终端不识别这些包，可关闭。须在创建呼叫之前设置。默认 true 保持旧行为
+			void set_rtp_stun(bool stun) { rtp_stun_ = stun; }
+			bool rtp_stun()const { return rtp_stun_; }
+
 
 			bool start(const std::string& addr,int port);
 			void stop();
@@ -159,6 +164,7 @@ namespace voip
 			bool incoming_audio_ = true;
 			bool incoming_video_ = true;
 			bool content_support_ = false;
+			bool rtp_stun_ = true;
 			int max_bitrate_ = 2048;
 			bool use_rtp_address_ = false;
 

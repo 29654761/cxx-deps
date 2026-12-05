@@ -54,6 +54,11 @@ namespace voip
 			void set_content_support(bool support) { content_support_ = support; }
 			bool content_support()const { return content_support_; }
 
+			// rtpx STUN 开关：透传给通话的 rtpx::rtp_session（定时向对端发 STUN Binding Request）。
+			// 传统 H.323 终端不识别这些包，可关闭。须在创建呼叫之前设置。默认 true 保持旧行为
+			void set_rtp_stun(bool stun) { rtp_stun_ = stun; }
+			bool rtp_stun()const { return rtp_stun_; }
+
 			void set_logger(spdlogger_ptr log) { log_ = log; }
 			void set_incoming_media(bool audio, bool video) { incoming_audio_ = audio; incoming_video_ = video; }
 
@@ -121,6 +126,7 @@ namespace voip
 			int max_bitrate_ = 7865;
 			bool use_rtp_address_ = false;
 			bool content_support_ = false;
+			bool rtp_stun_ = true;
 
 			sys::echo<std::string, voip::call_ptr> echo_gks_call_;
 		};

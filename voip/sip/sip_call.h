@@ -14,8 +14,9 @@ namespace voip
 		{
 		public:
 			friend endpoint;
+			// stun：透传给 rtpx::rtp_session 的 STUN 开关（见 call 构造说明）
 			sip_call(endpoint_ptr ep,sip_connection_ptr con, const std::string& local_alias, const std::string& remote_alias, direction_t direction,
-				const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports);
+				const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports, bool stun = true);
 			~sip_call();
 
 			bool set_invite(const sip_message& invite);

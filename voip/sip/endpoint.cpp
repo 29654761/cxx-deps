@@ -219,7 +219,7 @@ namespace voip
 			}
 			std::string nat = nat_address();
 			auto rtp = rtp_ports();
-			auto call = std::make_shared<sip_call>(self, con, alias,"", voip::call::direction_t::outgoing, nat, port_, rtp);
+			auto call = std::make_shared<sip_call>(self, con, alias,"", voip::call::direction_t::outgoing, nat, port_, rtp, rtp_stun());
 			call->set_on_incoming_call(std::bind(&endpoint::handle_incoming_call, this, self, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4, std::placeholders::_5, std::placeholders::_6, std::placeholders::_7));
 			call->set_on_destroy(std::bind(&endpoint::handle_destroy_call, this, self, std::placeholders::_1, std::placeholders::_2));
 			call->set_logger(log_);
@@ -245,7 +245,7 @@ namespace voip
 			std::string nat = nat_address();
 			auto rtp = rtp_ports();
 
-			auto call = std::make_shared<sip_call>(self, ep.con, lalias,"", voip::call::direction_t::outgoing, nat, port_, rtp);
+			auto call = std::make_shared<sip_call>(self, ep.con, lalias,"", voip::call::direction_t::outgoing, nat, port_, rtp, rtp_stun());
 			voip_uri vurl;
 			vurl.username = alias;
 			if (!ep.con->remote_address(vurl.host, vurl.port))
@@ -276,7 +276,7 @@ namespace voip
 			std::string nat = nat_address();
 			auto rtp = rtp_ports();
 
-			auto call = std::make_shared<sip_call>(self, gkcon, gkclient->alias(),"", voip::call::direction_t::outgoing, nat, port_, rtp);
+			auto call = std::make_shared<sip_call>(self, gkcon, gkclient->alias(),"", voip::call::direction_t::outgoing, nat, port_, rtp, rtp_stun());
 			voip_uri vurl;
 			vurl.username = alias;
 			if (!gkcon->remote_address(vurl.host, vurl.port))
@@ -790,7 +790,7 @@ namespace voip
 			std::string alias = local_alias();
 			std::string nat = nat_address();
 			auto rtp = rtp_ports();
-			call=std::make_shared<sip_call>(self, con, alias,"", voip::call::direction_t::incoming, nat, port_, rtp);
+			call=std::make_shared<sip_call>(self, con, alias,"", voip::call::direction_t::incoming, nat, port_, rtp, rtp_stun());
 			call->set_on_incoming_call(std::bind(&endpoint::handle_incoming_call, this, self, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3, std::placeholders::_4, std::placeholders::_5,std::placeholders::_6, std::placeholders::_7));
 			call->set_on_destroy(std::bind(&endpoint::handle_destroy_call, this, self, std::placeholders::_1, std::placeholders::_2));
 			call->set_logger(log_);

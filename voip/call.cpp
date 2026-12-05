@@ -70,7 +70,7 @@ namespace voip
 
 	call::call(const std::string& local_alias, const std::string& remote_alias, direction_t direction,
 		const std::string& nat_address, int port, rtpx::port_range_ptr rtp_ports,
-		asio::io_context& ioc, spdlogger_ptr log)
+		asio::io_context& ioc, spdlogger_ptr log, bool stun)
 		:updated_at_(0)
 		, triggered_connected_(false)
 		, ioc_(ioc)
@@ -86,7 +86,7 @@ namespace voip
 		rtp_ports_ = rtp_ports;
 		log_ = log;
 
-		rtp_ = std::make_shared<rtpx::rtp_session>(ioc, log, true, false);
+		rtp_ = std::make_shared<rtpx::rtp_session>(ioc, log, stun, false);
 		// SIP/H.323 终端不发 STAP-A/AP 聚合包：部分终端（如华夏庭审主机）解不了，单 NAL 包所有终端都支持
 		rtp_->set_nal_aggregation(false);
 		if (rtp_ports_)

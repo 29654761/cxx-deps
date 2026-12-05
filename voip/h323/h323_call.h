@@ -57,13 +57,14 @@ namespace voip
 			typedef std::function<void(call_ptr, const PGloballyUniqueID&, const PGloballyUniqueID&)> on_facility_t;
 
 
+			// stun：透传给 rtpx::rtp_session 的 STUN 开关（见 call 构造说明）
 			h323_call(endpoint_ptr ep, tcp_socket_ptr h225_skt, const std::string& local_alias, const std::string& remote_alias, direction_t direction,
 				const std::string& nat_address, int port,
-				rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports);
+				rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports, bool stun = true);
 
 			h323_call(endpoint_ptr ep,const asio::ip::tcp::endpoint& h225_addr, const std::string& local_alias, const std::string& remote_alias, direction_t direction,
 				const std::string& nat_address, int port,
-				rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports);
+				rtpx::port_range_ptr h245_ports, rtpx::port_range_ptr rtp_ports, bool stun = true);
 
 			~h323_call();
 
