@@ -34,12 +34,12 @@ namespace ffmpeg
 			{
 			}
 
-			video_encoder_options(int w, int h,int framerate)
+			video_encoder_options(int w, int h,int framerate,int keyframe=4)
 			{
 				this->width = w;
 				this->height = h;
 				this->framerate = framerate;
-				this->gop_size = framerate * 4;
+				this->gop_size = framerate * keyframe;
 
 				int size = width * height;
 
