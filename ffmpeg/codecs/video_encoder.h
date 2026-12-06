@@ -34,12 +34,13 @@ namespace ffmpeg
 			{
 			}
 
-			video_encoder_options(int w, int h,int framerate)
+			// keyframe：关键帧间隔（秒），gop_size = framerate * keyframe；缺省 4 秒，与原行为一致
+			video_encoder_options(int w, int h, int framerate, int keyframe = 4)
 			{
 				this->width = w;
 				this->height = h;
 				this->framerate = framerate;
-				this->gop_size = framerate * 4;
+				this->gop_size = framerate * keyframe;
 
 				int size = width * height;
 
