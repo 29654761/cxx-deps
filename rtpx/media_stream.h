@@ -19,6 +19,7 @@
 
 #include "senders/sender.h"
 #include "receivers/receiver.h"
+#include "pacer.h"
 
 namespace rtpx {
 
@@ -232,6 +233,7 @@ namespace rtpx {
 		media_type_t media_type_ = media_type_unknown;
 		bool is_rtcp_mux_ = false;
 		bool nal_aggregation_ = true; // H.264/H.265 是否允许聚合包，见 set_nal_aggregation
+		pacer_ptr pacer_;             // 视频媒体包的发送平滑器，首个视频发送器创建时建立，见 pacer.h
 
 		std::string cname_;
 		std::string mid_;

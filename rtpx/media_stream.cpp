@@ -59,6 +59,11 @@ namespace rtpx {
 		{
 			std::unique_lock<std::shared_mutex> lk(local_mutex_);
 			senders_.clear();
+			if (pacer_)
+			{
+				pacer_->stop();
+				pacer_.reset();
+			}
 		}
 
 		{
@@ -1565,9 +1570,28 @@ namespace rtpx {
 		}
 
 		auto self = shared_from_this();
-		sender->bind_send_rtp_packet_handler([self](packet_ptr pkt){
-			self->send_rtp_packet(pkt);
-		});
+		if (media_type() == media_type_video && fmt.codec != codec_type_rtx)
+		{
+			// 视频媒体包经 pacer 匀速发出，避免 I 帧上百个包瞬间突发；RTX 重传不排队，直接发
+			if (!pacer_)
+			{
+				std::weak_ptr<media_stream> weak = self;
+				pacer_ = std::make_shared<pacer>(ioc_, [weak](packet_ptr pkt) {
+					if (auto ms = weak.lock())
+						ms->send_rtp_packet(pkt);
+				});
+			}
+			auto p = pacer_;
+			sender->bind_send_rtp_packet_handler([p](packet_ptr pkt) {
+				p->enqueue(pkt);
+			});
+		}
+		else
+		{
+			sender->bind_send_rtp_packet_handler([self](packet_ptr pkt){
+				self->send_rtp_packet(pkt);
+			});
+		}
 
 		auto r=senders_.insert(std::make_pair(sender->pt(), sender));
 		if (!r.second)
